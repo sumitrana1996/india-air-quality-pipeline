@@ -1,22 +1,95 @@
 # India Air Quality Pipeline
 
-Daily pipeline that collects hourly air quality (PM2.5, PM10) and weather data
-for 5 Indian cities (Delhi, Mumbai, Bengaluru, Kolkata, Chennai) from the free Open-Meteo APIs.
+End-to-end data pipeline that tracks hourly air quality (PM2.5, PM10) and weather
+for 5 Indian cities (Delhi, Mumbai, Bengaluru, Kolkata and Chennai): from a public API
+to a tested star schema in BigQuery.
 
 ## Architecture
-Open-Meteo API → raw JSON → staging CSV → clean Parquet
-`data/raw/<date>/` → `data/staging/<date>/` → `data/clean/<date>/`
+
+```mermaid
+flowchart LR
+    A[Open-Meteo APIs] -->|main.py| B[raw JSON]
+    B --> C[staging CSV]
+    C -->|transform.py| D[clean Parquet]
+    D -->|load.py| E[(PostgreSQL<br/>star schema)]
+    D -->|load_bq.py| F[(BigQuery<br/>raw table)]
+    F -->|dbt| G[(BigQuery<br/>star schema + tests)]
+```
+
+Local files are stored in three layers and partitioned by date:
+`data/raw/<date>/` (untouched API JSON) → `data/staging/<date>/` (flattened CSV) → `data/clean/<date>/` (merged Parquet).
+
+## Tech stack
+
+Python · pandas · PostgreSQL · Docker Compose · Google BigQuery · dbt
+
+## Data model
+
+A star schema with the grain **one row per city per hour**:
+
+- `fact_air_quality_hourly`: PM2.5, PM10, temperature, humidity, wind speed
+- `dim_city`: city name, state, latitude, longitude
+- `dim_date`: date, day of week, month, weekend flag, season
+
+Full design and reasoning: [docs/schema.md](docs/schema.md)
+
+<!-- Add the dbt lineage screenshot here: dbt docs generate && dbt docs serve -->
 
 ## How to run
-    pip install -r requirements.txt
-    python main.py        # extract: fetch API data
-    python transform.py   # transform + load: merge, clean, write Parquet
-    python analysis.py    # explore the results
 
-## Findings (first run)
-- Wind speed vs PM2.5: -0.61 (windier hours are cleaner)
-- Temperature vs PM2.5: -0.65 (colder hours are more polluted, from winter inversions)
-- Caveat: these combine all cities. Per-city correlations separate the weather effect from city differences.
+```bash
+pip install -r requirements.txt
+docker compose up -d        # start PostgreSQL (tables are created on first start)
+
+python backfill.py          # extract + transform the last 30 days
+python main.py              # or: extract today only
+python transform.py         #     then transform today only
+
+python load.py              # load Parquet into PostgreSQL (upsert)
+python load_bq.py           # load Parquet into BigQuery (raw table)
+
+cd air_quality_dbt
+dbt build                   # seed, build the star schema and run the 13 tests
+```
+
+You need a `.env` file with `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB`, and a
+Google Cloud project with BigQuery (the free sandbox is enough).
+
+## Key findings (Nov 3 to Dec 3, 2026)
+
+| City | Avg PM2.5 (µg/m³) | Unsafe days (daily avg > 60) |
+|---|---|---|
+| Delhi | 125.7 | 31 of 31 |
+| Kolkata | 86.8 | 21 of 31 |
+| Mumbai | 65.3 | 17 of 31 |
+| Chennai | 30.1 | 3 of 31 |
+| Bengaluru | 27.6 | 1 of 31 |
+
+- **Worst hour of the day:** 10 PM in Delhi and Kolkata (cold night air traps pollution),
+  7 AM in Bengaluru, and 5 to 6 PM in Mumbai and Chennai.
+- **Weather:** PM2.5 correlates with wind speed at -0.61 and with temperature at -0.65,
+  so calm, cold hours are the most polluted.
+- **Caveats:** the correlations combine all cities, so part of the effect is the difference
+  between cities rather than the weather. Correlation is not causation. One month includes only
+  about 4 weekends, too few to say anything about a weekend effect. The current day's data
+  includes forecast hours.
+
+SQL for these results: [sql/analysis.sql](sql/analysis.sql)
+
+## Design decisions
+
+- **Layered, date-partitioned storage:** raw data is never changed, so any day can be re-processed.
+- **Idempotent loads:** re-running gives the same result (upsert into PostgreSQL,
+  `WRITE_TRUNCATE` into BigQuery, overwritten date folders).
+- **ETL and ELT side by side:** Python transforms the data before loading it into PostgreSQL (ETL),
+  while BigQuery receives raw data and dbt transforms it in the warehouse (ELT).
+- **Data tests:** 13 dbt tests check keys, relationships, allowed values and the fact table's grain.
+  A failing test stops the models built on top of it.
+- **Config in one place:** paths, cities and connection settings live in `config.py`,
+  and secrets stay in `.env`, outside Git.
 
 ## Next steps
-BigQuery, dbt models, Airflow scheduling, dashboard
+
+- Schedule the pipeline daily with Airflow
+- Load only completed days, not forecast hours
+- Build a dashboard on the BigQuery star schema
