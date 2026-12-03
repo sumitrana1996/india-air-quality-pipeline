@@ -1,5 +1,6 @@
 from pathlib import Path
 from datetime import datetime
+import os
 
 BASE_PATH = Path(__file__).resolve().parent
 RUN_DATE = datetime.now().strftime("%Y-%m-%d")
@@ -15,3 +16,9 @@ CITIES = {
 def raw_dir(day): return BASE_PATH / "data" / "raw" / day
 def staging_dir(day): return BASE_PATH / "data" / "staging" / day
 def clean_dir(day): return BASE_PATH / "data" / "clean" / day
+
+DB = {"host": "localhost", "port": 5432, "dbname": "air_quality",
+      "user": "aq", "password": os.getenv("PGPASSWORD", "aq")}
+
+GCP_PROJECT = "india-air-quality-516611"
+BQ_DATASET = "air_quality"
