@@ -1,0 +1,41 @@
+version: 2
+
+models:
+  - name: dim_city
+    description: One row per city.
+    columns:
+      - name: city_id
+        data_tests: [unique, not_null]
+      - name: city_name
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: One row per calendar day in 2026.
+    columns:
+      - name: date_id
+        data_tests: [unique, not_null]
+      - name: season
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['winter', 'summer', 'monsoon', 'post_monsoon']
+
+  - name: fact_air_quality_hourly
+    description: One row per city per hour.
+    columns:
+      - name: city_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_city')
+                field: city_id
+      - name: date_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_id
+      - name: hour
+        data_tests: [not_null]

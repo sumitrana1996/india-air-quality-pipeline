@@ -33,3 +33,5 @@ models:
   air_quality_dbt:
     staging:
       +materialized: view
+    marts:
+      +materialized: table
