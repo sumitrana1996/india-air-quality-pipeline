@@ -1,0 +1,7 @@
+version: 2
+sources:
+  - name: raw
+    database: india-air-quality-516611
+    schema: air_quality
+    tables:
+      - name: raw_air_weather
