@@ -28,7 +28,18 @@ def air_quality_pipeline():
     def load_task():
         from load import load
         load()
+    
+    @task
+    def load_bq_task():
+        from load_bq import load_bq
+        load_bq()
 
-    extract_task(DAY) >> transform_task(DAY) >> load_task()
+    @task.bash
+    def dbt_build_task():
+        return ("cd /opt/airflow/project/air_quality_dbt && "
+                "/home/airflow/dbt_venv/bin/dbt build")
+
+    (extract_task(DAY) >> transform_task(DAY) >> load_task()
+        >> load_bq_task() >> dbt_build_task())
 
 air_quality_pipeline()

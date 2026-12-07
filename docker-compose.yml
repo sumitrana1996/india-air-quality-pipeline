@@ -25,6 +25,8 @@ services:
     volumes:
       - ./dags:/opt/airflow/dags
       - .:/opt/airflow/project
+      - ~/.config/gcloud:/home/airflow/.config/gcloud:ro
+      - ~/.dbt:/home/airflow/.dbt:ro
     depends_on:
       postgres:
         condition: service_healthy
