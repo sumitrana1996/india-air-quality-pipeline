@@ -17,8 +17,12 @@ def raw_dir(day): return BASE_PATH / "data" / "raw" / day
 def staging_dir(day): return BASE_PATH / "data" / "staging" / day
 def clean_dir(day): return BASE_PATH / "data" / "clean" / day
 
-DB = {"host": "localhost", "port": 5432, "dbname": "air_quality",
-      "user": "aq", "password": os.getenv("PGPASSWORD", "aq")}
+DB = {
+    "host": os.getenv("PGHOST", "localhost"),
+    "port": 5432,
+    "dbname": "air_quality",
+    "user": "aq", "password": os.getenv("PGPASSWORD", "aq")
+}
 
 GCP_PROJECT = "india-air-quality-516611"
 BQ_DATASET = "air_quality"

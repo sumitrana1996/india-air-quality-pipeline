@@ -12,6 +12,22 @@ services:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       retries: 5
+  airflow:
+    build: .                      # use your Dockerfile instead of the plain image
+    container_name: aq-airflow
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      PYTHONPATH: /opt/airflow/project
+      PGHOST: postgres
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - .:/opt/airflow/project
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   aq_pgdata:

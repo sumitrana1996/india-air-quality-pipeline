@@ -50,6 +50,8 @@ def fetch(url, lat, lon, hourly, day):
     return response.json()
 
 def extract(day):
+    
+    failed = []
     for city, (lat, lon) in CITIES.items():
             try:
                 air = fetch(AIR_URL, lat, lon, "pm2_5,pm10", day)
@@ -62,7 +64,9 @@ def extract(day):
                 log.info("%s: saved", city)
             except requests.RequestException as e:
                 log.error("%s: FAILED - %s", city, e) 
+                failed.append(city)
+    if failed:
+            raise RuntimeError(f"extract failed for: {failed}")             
 
 if __name__ == "__main__":
     extract(RUN_DATE)
-     
